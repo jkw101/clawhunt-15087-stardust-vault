@@ -1,0 +1,21 @@
+# Dependencies & production build outputs
+node_modules/
+starter/node_modules/
+solution/node_modules/
+verifier/node_modules/
+starter/dist/
+solution/dist/
+verifier/dist/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# Local environment & IDE settings
+.env
+.env.*
+.vscode/
+.idea/

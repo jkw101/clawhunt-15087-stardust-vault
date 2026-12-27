@@ -1,0 +1,1316 @@
+diff --git a/starter/src/audio/synthAudio.ts b/solution/src/audio/synthAudio.ts
+index df52c38..60f6df3 100644
+--- a/starter/src/audio/synthAudio.ts
++++ b/solution/src/audio/synthAudio.ts
+@@ -1,11 +1,91 @@
+ import type { PlatformerEvent } from '../core/types';
+ 
+ export class SynthAudio {
++  private ctx: AudioContext | null = null;
++
+   public unlock(): void {
+-    // Starter WebAudio stub — implemented in solution/
++    try {
++      const AudioCtx =
++        window.AudioContext ||
++        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
++      if (!AudioCtx) return;
++      if (!this.ctx) {
++        this.ctx = new AudioCtx();
++      }
++      if (this.ctx.state === 'suspended') {
++        void this.ctx.resume().catch(() => undefined);
++      }
++    } catch {
++      this.ctx = null;
++    }
++  }
++
++  public playEvents(events: PlatformerEvent[]): void {
++    if (!this.ctx || this.ctx.state !== 'running') return;
++    for (const ev of events) {
++      try {
++        switch (ev.type) {
++          case 'JUMP':
++          case 'COYOTE_JUMP':
++          case 'BUFFERED_JUMP':
++            this.playTone(260, 540, 0.11, 'triangle', 0.13);
++            break;
++          case 'WALL_JUMP':
++            this.playTone(330, 720, 0.12, 'triangle', 0.15);
++            break;
++          case 'DASH':
++            this.playTone(520, 170, 0.13, 'sawtooth', 0.14);
++            break;
++          case 'CRYSTAL':
++            this.playTone(660, 1320, 0.18, 'sine', 0.16);
++            this.playTone(990, 1760, 0.22, 'triangle', 0.1);
++            break;
++          case 'CRUMBLE_START':
++            this.playTone(170, 120, 0.08, 'square', 0.08);
++            break;
++          case 'CRUMBLE_BREAK':
++            this.playTone(130, 55, 0.14, 'sawtooth', 0.12);
++            break;
++          case 'CHECKPOINT':
++            this.playTone(523, 784, 0.2, 'sine', 0.15);
++            break;
++          case 'DEATH':
++            this.playTone(210, 52, 0.26, 'sawtooth', 0.18);
++            break;
++          case 'STAGE_CLEAR':
++            this.playTone(440, 880, 0.24, 'triangle', 0.16);
++            break;
++          case 'ALL_CLEAR':
++            this.playTone(523, 1046, 0.38, 'triangle', 0.2);
++            break;
++          default:
++            break;
++        }
++      } catch {
++        // Silent headless fallback
++      }
++    }
+   }
+ 
+-  public playEvents(_events: PlatformerEvent[]): void {
+-    // Starter WebAudio stub
++  private playTone(
++    freqStart: number,
++    freqEnd: number,
++    durationSec: number,
++    type: OscillatorType,
++    volume: number
++  ): void {
++    if (!this.ctx) return;
++    const now = this.ctx.currentTime;
++    const osc = this.ctx.createOscillator();
++    const gain = this.ctx.createGain();
++    osc.type = type;
++    osc.frequency.setValueAtTime(freqStart, now);
++    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + durationSec);
++    gain.gain.setValueAtTime(volume, now);
++    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
++    osc.connect(gain);
++    gain.connect(this.ctx.destination);
++    osc.start(now);
++    osc.stop(now + durationSec);
+   }
+ }
+diff --git a/starter/src/core/levelRunner.ts b/solution/src/core/levelRunner.ts
+index 72d21fb..d6516f4 100644
+--- a/starter/src/core/levelRunner.ts
++++ b/solution/src/core/levelRunner.ts
+@@ -1,6 +1,6 @@
+ import { STAGES } from './levels';
+-import { createStageRuntime } from './platformPhysics';
+-import type { CampaignState, PlatformerInput } from './types';
++import { createStageRuntime, stepPlatformer } from './platformPhysics';
++import type { CampaignState, PlatformerEvent, PlatformerInput } from './types';
+ 
+ export function createCampaignState(startPlaying = false): CampaignState {
+   const runtime = createStageRuntime(STAGES[0]);
+@@ -16,49 +16,117 @@ export function createCampaignState(startPlaying = false): CampaignState {
+   };
+ }
+ 
+-/**
+- * TODO(REQ-08): Start campaign from TITLE phase.
+- */
+ export function startCampaign(state: CampaignState): CampaignState {
+-  return { ...state, events: [] };
++  if (state.phase === 'ALL_CLEAR') {
++    return resetCampaign(true);
++  }
++  return {
++    ...state,
++    phase: 'PLAYING',
++    paused: false,
++    events: [],
++  };
+ }
+ 
+-/**
+- * TODO(REQ-07): Load a specific stage index (0..5) into active runtime.
+- */
+-export function loadStageState(state: CampaignState, _stageIndex: number): CampaignState {
+-  return { ...state, events: [] };
++export function loadStageState(state: CampaignState, stageIndex: number): CampaignState {
++  const clamped = Math.max(0, Math.min(STAGES.length - 1, stageIndex));
++  return {
++    ...state,
++    phase: 'PLAYING',
++    paused: false,
++    stageIndex: clamped,
++    runtime: createStageRuntime(STAGES[clamped]),
++    events: [],
++  };
+ }
+ 
+-/**
+- * TODO(REQ-08): Toggle PAUSED freeze flag during active gameplay.
+- */
+ export function togglePause(state: CampaignState): CampaignState {
+-  return { ...state, events: [] };
++  if (state.phase !== 'PLAYING') {
++    return { ...state, events: [] };
++  }
++  return {
++    ...state,
++    paused: !state.paused,
++    events: [],
++  };
+ }
+ 
+-/**
+- * TODO(REQ-08): Restart current stage cleanly without leaking transient physics state.
+- */
+ export function restartStage(state: CampaignState): CampaignState {
+-  return { ...state, events: [] };
++  const stage = STAGES[state.stageIndex] ?? STAGES[0];
++  const fresh = createStageRuntime(stage);
++  const ev: PlatformerEvent = {
++    type: 'RESTART',
++    frame: state.speedrunFrames,
++    x: fresh.player.x,
++    y: fresh.player.y,
++  };
++  return {
++    ...state,
++    paused: false,
++    runtime: fresh,
++    events: [ev],
++  };
+ }
+ 
+-/**
+- * TODO(REQ-08): Reset entire 6-stage campaign (deaths=0, speedrunFrames=0, stagesCleared=0).
+- */
+ export function resetCampaign(startPlaying = false): CampaignState {
+   return createCampaignState(startPlaying);
+ }
+ 
+-/**
+- * TODO(REQ-06..REQ-08): Step campaign 1 tick at 60Hz, advancing speedrun timer, death counter, and stage progression.
+- */
+ export function stepCampaign(
+   state: CampaignState,
+-  _input: PlatformerInput = {}
++  input: PlatformerInput = {}
+ ): CampaignState {
+-  return { ...state, events: [] };
++  if (state.phase !== 'PLAYING' || state.paused) {
++    return { ...state, events: [] };
++  }
++
++  const nextRuntime = stepPlatformer(state.runtime, input);
++  const events: PlatformerEvent[] = [...nextRuntime.events];
++  const deaths = state.deaths + (nextRuntime.diedThisTick ? 1 : 0);
++  const speedrunFrames = state.speedrunFrames + 1;
++
++  if (nextRuntime.reachedGoal) {
++    const nextCleared = state.stagesCleared + 1;
++    const nextIndex = state.stageIndex + 1;
++    if (nextIndex >= STAGES.length) {
++      events.push({
++        type: 'ALL_CLEAR',
++        frame: speedrunFrames,
++        x: nextRuntime.player.x,
++        y: nextRuntime.player.y,
++      });
++      return {
++        ...state,
++        phase: 'ALL_CLEAR',
++        paused: false,
++        stagesCleared: nextCleared,
++        speedrunFrames,
++        deaths,
++        runtime: nextRuntime,
++        events,
++      };
++    }
++
++    return {
++      ...state,
++      phase: 'PLAYING',
++      paused: false,
++      stageIndex: nextIndex,
++      stagesCleared: nextCleared,
++      speedrunFrames,
++      deaths,
++      runtime: createStageRuntime(STAGES[nextIndex]),
++      events,
++    };
++  }
++
++  return {
++    ...state,
++    speedrunFrames,
++    deaths,
++    runtime: nextRuntime,
++    events,
++  };
+ }
+ 
+ export function hasNaN(state: CampaignState): boolean {
+diff --git a/starter/src/core/platformPhysics.ts b/solution/src/core/platformPhysics.ts
+index 157de0e..fb01566 100644
+--- a/starter/src/core/platformPhysics.ts
++++ b/solution/src/core/platformPhysics.ts
+@@ -2,8 +2,10 @@ import type {
+   CrumblingBlockState,
+   CrystalState,
+   MovingPlatformState,
++  PlatformerEvent,
+   PlatformerInput,
+   PlayerState,
++  Rect,
+   StageData,
+   StageRuntime,
+ } from './types';
+@@ -104,18 +106,577 @@ export function createStageRuntime(stage: StageData): StageRuntime {
+   };
+ }
+ 
+-/**
+- * TODO(REQ-01..REQ-06): Advance one deterministic 60Hz platformer tick (dt = 1/60s):
+- * - Sub-pixel stepped/swept AABB collision (zero tunneling)
+- * - Variable jump (-540 px/s, 0.45x release cut), Coyote Time (6f), Jump Input Buffer (7f)
+- * - Wall-slide (<= 140 px/s) & Wall-jump impulse
+- * - 8-direction Air-Dash (10f, 520 px/s, 1 charge restored on ground/crystal)
+- * - Moving platform velocity carry & Crumbling blocks (24f decay / 120f respawn)
+- * - Spike/void hazards, checkpoints, and Goal Portal overlap
+- */
++function rectsOverlap(a: Rect, b: Rect): boolean {
++  return (
++    a.x < b.x + b.width &&
++    a.x + a.width > b.x &&
++    a.y < b.y + b.height &&
++    a.y + a.height > b.y
++  );
++}
++
++function approach(current: number, target: number, maxDelta: number): number {
++  if (current < target) return Math.min(target, current + maxDelta);
++  if (current > target) return Math.max(target, current - maxDelta);
++  return current;
++}
++
++function buildSolidRects(
++  stage: StageData,
++  movingPlatforms: MovingPlatformState[],
++  crumblingBlocks: CrumblingBlockState[]
++): Rect[] {
++  const solids: Rect[] = [...stage.platforms, ...movingPlatforms];
++  for (const cb of crumblingBlocks) {
++    if (cb.phase !== 'BROKEN') {
++      solids.push(cb);
++    }
++  }
++  return solids;
++}
++
++function moveAxisWithCollision(
++  player: PlayerState,
++  delta: number,
++  axis: 'x' | 'y',
++  solids: Rect[]
++): boolean {
++  if (Math.abs(delta) < 1e-9) return false;
++  if (axis === 'x') {
++    player.x += delta;
++  } else {
++    player.y += delta;
++  }
++
++  let collided = false;
++  for (const s of solids) {
++    if (!rectsOverlap(player, s)) continue;
++    collided = true;
++    if (axis === 'x') {
++      if (delta > 0) {
++        player.x = s.x - player.width;
++      } else {
++        player.x = s.x + s.width;
++      }
++    } else {
++      if (delta > 0) {
++        player.y = s.y - player.height;
++      } else {
++        player.y = s.y + s.height;
++      }
++    }
++  }
++  return collided;
++}
++
++function moveSubStepped(
++  player: PlayerState,
++  totalDx: number,
++  totalDy: number,
++  solids: Rect[]
++): { hitX: boolean; hitFloor: boolean; hitCeiling: boolean } {
++  const maxDist = Math.max(Math.abs(totalDx), Math.abs(totalDy));
++  const steps = Math.max(1, Math.ceil(maxDist / PHYSICS_CONFIG.maxSubStepPx));
++  const stepDx = totalDx / steps;
++  const stepDy = totalDy / steps;
++
++  let hitX = false;
++  let hitFloor = false;
++  let hitCeiling = false;
++
++  for (let i = 0; i < steps; i++) {
++    if (!hitX && moveAxisWithCollision(player, stepDx, 'x', solids)) {
++      hitX = true;
++    }
++    if (!hitFloor && !hitCeiling && moveAxisWithCollision(player, stepDy, 'y', solids)) {
++      if (stepDy > 0) {
++        hitFloor = true;
++      } else if (stepDy < 0) {
++        hitCeiling = true;
++      }
++    }
++  }
++  return { hitX, hitFloor, hitCeiling };
++}
++
++function applyMovingPlatformCarry(
++  player: PlayerState,
++  movingPlatforms: MovingPlatformState[],
++  solidRects: Rect[]
++): void {
++  if (player.vy < 0 || player.dashLeft > 0) return;
++
++  for (const mp of movingPlatforms) {
++    const wasRidingThis = player.ridingPlatformId === mp.id;
++    const standingOnPrevTop =
++      Math.abs(player.y + player.height - mp.prevY) <= 1.5 &&
++      player.x + player.width > mp.prevX + 0.5 &&
++      player.x < mp.prevX + mp.width - 0.5;
++
++    if (wasRidingThis || standingOnPrevTop) {
++      const staticSolids = solidRects.filter((r) => r !== mp);
++      moveAxisWithCollision(player, mp.deltaX, 'x', staticSolids);
++      player.y = mp.y - player.height;
++      moveAxisWithCollision(player, 0, 'y', staticSolids);
++      player.grounded = true;
++      player.ridingPlatformId = mp.id;
++      return;
++    }
++  }
++}
++
++function detectSupport(
++  player: PlayerState,
++  stage: StageData,
++  movingPlatforms: MovingPlatformState[],
++  crumblingBlocks: CrumblingBlockState[]
++): {
++  grounded: boolean;
++  movingPlatformId: string | null;
++  crumblingBlock: CrumblingBlockState | null;
++} {
++  if (player.vy < -0.01) {
++    return { grounded: false, movingPlatformId: null, crumblingBlock: null };
++  }
++
++  const feetProbe: Rect = {
++    x: player.x + 0.5,
++    y: player.y + player.height,
++    width: player.width - 1.0,
++    height: 1.0,
++  };
++
++  for (const mp of movingPlatforms) {
++    if (rectsOverlap(feetProbe, mp) && player.y + player.height <= mp.y + 1.5) {
++      return { grounded: true, movingPlatformId: mp.id, crumblingBlock: null };
++    }
++  }
++
++  for (const cb of crumblingBlocks) {
++    if (
++      cb.phase !== 'BROKEN' &&
++      rectsOverlap(feetProbe, cb) &&
++      player.y + player.height <= cb.y + 1.5
++    ) {
++      return { grounded: true, movingPlatformId: null, crumblingBlock: cb };
++    }
++  }
++
++  for (const p of stage.platforms) {
++    if (rectsOverlap(feetProbe, p) && player.y + player.height <= p.y + 1.5) {
++      return { grounded: true, movingPlatformId: null, crumblingBlock: null };
++    }
++  }
++
++  return { grounded: false, movingPlatformId: null, crumblingBlock: null };
++}
++
++function detectWallContact(player: PlayerState, solids: Rect[]): -1 | 0 | 1 {
++  if (player.grounded) return 0;
++
++  const leftProbe: Rect = {
++    x: player.x - 1.2,
++    y: player.y + 3,
++    width: 1.2,
++    height: player.height - 6,
++  };
++  const rightProbe: Rect = {
++    x: player.x + player.width,
++    y: player.y + 3,
++    width: 1.2,
++    height: player.height - 6,
++  };
++
++  for (const s of solids) {
++    if (rectsOverlap(rightProbe, s)) return 1;
++    if (rectsOverlap(leftProbe, s)) return -1;
++  }
++  return 0;
++}
++
++function tryInitiateDash(
++  player: PlayerState,
++  input: PlatformerInput,
++  stageFrame: number,
++  events: PlatformerEvent[]
++): boolean {
++  if (!input.dashPressed || player.dashLeft > 0) return false;
++  if (player.dashCharges <= 0) return false;
++
++  player.dashCharges -= 1;
++  let dx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
++  let dy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
++  if (dx === 0 && dy === 0) {
++    dx = player.facing;
++  }
++  const mag = Math.hypot(dx, dy) || 1;
++  player.dashDirX = dx / mag;
++  player.dashDirY = dy / mag;
++  player.dashLeft = PHYSICS_CONFIG.dashFrames;
++  player.vx = player.dashDirX * PHYSICS_CONFIG.dashSpeed;
++  player.vy = player.dashDirY * PHYSICS_CONFIG.dashSpeed;
++  player.grounded = false;
++  player.wallSliding = false;
++  player.coyoteLeft = 0;
++  player.jumpingFromGroundOrWall = false;
++  player.ridingPlatformId = null;
++
++  events.push({ type: 'DASH', frame: stageFrame, x: player.x, y: player.y });
++  return true;
++}
++
++function checkSpikeDeath(player: PlayerState, spikes: Rect[]): boolean {
++  const inset = PHYSICS_CONFIG.spikeInsetPx;
++  for (const s of spikes) {
++    const lethalBox: Rect = {
++      x: s.x + inset,
++      y: s.y + inset,
++      width: Math.max(2, s.width - inset * 2),
++      height: Math.max(2, s.height - inset),
++    };
++    if (rectsOverlap(player, lethalBox)) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ export function stepPlatformer(
+   runtime: StageRuntime,
+-  _input: PlatformerInput = {}
++  input: PlatformerInput = {}
+ ): StageRuntime {
+-  return { ...runtime, events: [] };
++  const stage = runtime.stage;
++  const stageFrame = runtime.stageFrame + 1;
++  const events: PlatformerEvent[] = [];
++  let player: PlayerState = { ...runtime.player };
++  let respawnX = runtime.respawnX;
++  let respawnY = runtime.respawnY;
++  let activeCheckpointId = runtime.activeCheckpointId;
++
++  // 1. Update crystals respawn timers
++  const crystals: CrystalState[] = runtime.crystals.map((cr) => {
++    if (cr.active) return { ...cr };
++    const nextLeft = cr.respawnFramesLeft - 1;
++    if (nextLeft <= 0) {
++      return { ...cr, active: true, respawnFramesLeft: 0 };
++    }
++    return { ...cr, respawnFramesLeft: nextLeft };
++  });
++
++  // 2. Advance existing crumbling block decay/respawn timers
++  const crumblingBlocks: CrumblingBlockState[] = runtime.crumblingBlocks.map((cb) => {
++    const next = { ...cb };
++    if (next.phase === 'SHAKING') {
++      next.timerFrames -= 1;
++      if (next.timerFrames <= 0) {
++        next.phase = 'BROKEN';
++        next.timerFrames = PHYSICS_CONFIG.crumbleRespawnFrames;
++        events.push({ type: 'CRUMBLE_BREAK', frame: stageFrame, x: next.x, y: next.y });
++      }
++    } else if (next.phase === 'BROKEN') {
++      next.timerFrames -= 1;
++      if (next.timerFrames <= 0 && !rectsOverlap(player, next)) {
++        next.phase = 'INTACT';
++        next.timerFrames = 0;
++      }
++    }
++    return next;
++  });
++
++  // 3. Advance moving platforms & carry standing player
++  const movingPlatforms: MovingPlatformState[] = runtime.movingPlatforms.map((mp) => {
++    const cycle = (stageFrame % mp.periodFrames) / mp.periodFrames;
++    const t = 0.5 - 0.5 * Math.cos(cycle * Math.PI * 2);
++    const nextX = mp.startX + (mp.endX - mp.startX) * t;
++    const nextY = mp.startY + (mp.endY - mp.startY) * t;
++    return {
++      ...mp,
++      prevX: mp.x,
++      prevY: mp.y,
++      x: nextX,
++      y: nextY,
++      deltaX: nextX - mp.x,
++      deltaY: nextY - mp.y,
++    };
++  });
++
++  const solidRects = buildSolidRects(stage, movingPlatforms, crumblingBlocks);
++  applyMovingPlatformCarry(player, movingPlatforms, solidRects);
++
++  const wasGrounded = player.grounded;
++
++  // 4. Update facing & jump input buffer
++  const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
++  if (moveDir > 0) player.facing = 1;
++  else if (moveDir < 0) player.facing = -1;
++
++  if (input.jumpPressed) {
++    player.jumpBufferLeft = PHYSICS_CONFIG.jumpBufferFrames;
++  } else if (player.jumpBufferLeft > 0) {
++    player.jumpBufferLeft -= 1;
++  }
++
++  // 5. Dash or standard platforming physics
++  tryInitiateDash(player, input, stageFrame, events);
++
++  let jumpedThisTick = false;
++
++  if (player.dashLeft > 0) {
++    player.vx = player.dashDirX * PHYSICS_CONFIG.dashSpeed;
++    player.vy = player.dashDirY * PHYSICS_CONFIG.dashSpeed;
++    player.dashLeft -= 1;
++    if (player.dashLeft === 0 && player.vy < -240) {
++      player.vy = -240;
++    }
++  } else {
++    player.wallContact = detectWallContact(player, solidRects);
++    if (player.wallContact !== 0) {
++      player.lastWallDir = player.wallContact;
++      player.wallGraceLeft = PHYSICS_CONFIG.wallGraceFrames;
++    } else if (player.wallGraceLeft > 0) {
++      player.wallGraceLeft -= 1;
++    }
++
++    // Primary Jump / Coyote Jump / Wall-Jump
++    if (player.jumpBufferLeft > 0) {
++      if (player.grounded || player.coyoteLeft > 0) {
++        const isCoyote = !player.grounded && player.coyoteLeft > 0;
++        const isBuffered = !input.jumpPressed;
++        player.vy = PHYSICS_CONFIG.jumpVelocity;
++        player.grounded = false;
++        player.coyoteLeft = 0;
++        player.jumpBufferLeft = 0;
++        player.jumpCutApplied = false;
++        player.jumpingFromGroundOrWall = true;
++        player.ridingPlatformId = null;
++        jumpedThisTick = true;
++        events.push({
++          type: isCoyote ? 'COYOTE_JUMP' : isBuffered ? 'BUFFERED_JUMP' : 'JUMP',
++          frame: stageFrame,
++          x: player.x,
++          y: player.y,
++        });
++      } else if (
++        !player.grounded &&
++        input.jumpPressed &&
++        (player.wallContact !== 0 || player.wallGraceLeft > 0)
++      ) {
++        const wDir = player.wallContact !== 0 ? player.wallContact : player.lastWallDir;
++        if (wDir !== 0) {
++          player.vx = -wDir * PHYSICS_CONFIG.wallJumpVx;
++          player.vy = PHYSICS_CONFIG.wallJumpVy;
++          player.facing = (-wDir) as 1 | -1;
++          player.wallJumpLockLeft = PHYSICS_CONFIG.wallJumpLockFrames;
++          player.wallGraceLeft = 0;
++          player.wallSliding = false;
++          player.jumpBufferLeft = 0;
++          player.jumpCutApplied = false;
++          player.jumpingFromGroundOrWall = true;
++          jumpedThisTick = true;
++          events.push({ type: 'WALL_JUMP', frame: stageFrame, x: player.x, y: player.y });
++        }
++      }
++    }
++
++    // Variable jump-cut on button release
++    if (
++      player.jumpingFromGroundOrWall &&
++      !player.jumpCutApplied &&
++      player.vy < 0 &&
++      !input.jumpHeld
++    ) {
++      player.vy *= PHYSICS_CONFIG.jumpCutMultiplier;
++      player.jumpCutApplied = true;
++    }
++
++    // Horizontal run acceleration & friction
++    if (player.wallJumpLockLeft > 0) {
++      player.wallJumpLockLeft -= 1;
++      if (moveDir !== 0) {
++        player.vx = approach(
++          player.vx,
++          moveDir * PHYSICS_CONFIG.runSpeed,
++          600 * PHYSICS_CONFIG.dt
++        );
++      }
++    } else if (moveDir !== 0) {
++      const accel = player.grounded ? PHYSICS_CONFIG.groundAccel : PHYSICS_CONFIG.airAccel;
++      player.vx = approach(
++        player.vx,
++        moveDir * PHYSICS_CONFIG.runSpeed,
++        accel * PHYSICS_CONFIG.dt
++      );
++    } else {
++      const decel = player.grounded
++        ? PHYSICS_CONFIG.groundFriction
++        : PHYSICS_CONFIG.airAccel * 0.55;
++      player.vx = approach(player.vx, 0, decel * PHYSICS_CONFIG.dt);
++    }
++
++    // Gravity & 140 px/s Wall-Slide terminal clamp
++    if (!player.grounded && !jumpedThisTick) {
++      player.vy = Math.min(
++        PHYSICS_CONFIG.maxFallSpeed,
++        player.vy + PHYSICS_CONFIG.gravity * PHYSICS_CONFIG.dt
++      );
++    }
++
++    const pressingIntoWall =
++      (player.wallContact === 1 && Boolean(input.right)) ||
++      (player.wallContact === -1 && Boolean(input.left));
++    if (!player.grounded && pressingIntoWall && player.vy > 0) {
++      player.wallSliding = true;
++      if (player.vy > PHYSICS_CONFIG.wallSlideMaxVy) {
++        player.vy = PHYSICS_CONFIG.wallSlideMaxVy;
++      }
++    } else {
++      player.wallSliding = false;
++    }
++  }
++
++  // 6. Sub-pixel stepped AABB movement
++  const { hitX, hitFloor, hitCeiling } = moveSubStepped(
++    player,
++    player.vx * PHYSICS_CONFIG.dt,
++    player.vy * PHYSICS_CONFIG.dt,
++    solidRects
++  );
++  if (hitX) {
++    player.vx = 0;
++  }
++  if (hitCeiling && player.vy < 0) {
++    player.vy = 0;
++  }
++  if (hitFloor && player.vy > 0) {
++    player.vy = 0;
++  }
++
++  // 7. Ground support, Coyote Time assignment & Landing Buffered Jump
++  const support = detectSupport(player, stage, movingPlatforms, crumblingBlocks);
++  if (support.grounded && player.dashLeft === 0) {
++    if (!wasGrounded) {
++      events.push({ type: 'LAND', frame: stageFrame, x: player.x, y: player.y });
++    }
++    if (support.crumblingBlock && support.crumblingBlock.phase === 'INTACT') {
++      support.crumblingBlock.phase = 'SHAKING';
++      support.crumblingBlock.timerFrames = PHYSICS_CONFIG.crumbleDecayFrames;
++      events.push({
++        type: 'CRUMBLE_START',
++        frame: stageFrame,
++        x: support.crumblingBlock.x,
++        y: support.crumblingBlock.y,
++      });
++    }
++
++    if (!wasGrounded && player.jumpBufferLeft > 0) {
++      // Buffered jump triggers immediately upon touching solid ground!
++      player.vy = PHYSICS_CONFIG.jumpVelocity;
++      player.grounded = false;
++      player.coyoteLeft = 0;
++      player.jumpBufferLeft = 0;
++      player.jumpCutApplied = false;
++      player.jumpingFromGroundOrWall = true;
++      player.dashCharges = PHYSICS_CONFIG.maxDashCharges;
++      player.ridingPlatformId = null;
++      events.push({ type: 'BUFFERED_JUMP', frame: stageFrame, x: player.x, y: player.y });
++    } else {
++      player.grounded = true;
++      player.vy = 0;
++      player.wallSliding = false;
++      player.wallContact = 0;
++      player.jumpingFromGroundOrWall = false;
++      player.ridingPlatformId = support.movingPlatformId;
++      player.dashCharges = PHYSICS_CONFIG.maxDashCharges;
++      player.coyoteLeft = PHYSICS_CONFIG.coyoteFrames;
++    }
++  } else {
++    player.grounded = false;
++    player.ridingPlatformId = null;
++    if (!wasGrounded && player.coyoteLeft > 0) {
++      player.coyoteLeft -= 1;
++    }
++    player.wallContact = detectWallContact(player, solidRects);
++    if (player.wallContact !== 0) {
++      player.lastWallDir = player.wallContact;
++      player.wallGraceLeft = PHYSICS_CONFIG.wallGraceFrames;
++      const pressingWall =
++        (player.wallContact === 1 && Boolean(input.right)) ||
++        (player.wallContact === -1 && Boolean(input.left));
++      if (pressingWall && player.vy > 0 && player.dashLeft === 0) {
++        player.wallSliding = true;
++        if (player.vy > PHYSICS_CONFIG.wallSlideMaxVy) {
++          player.vy = PHYSICS_CONFIG.wallSlideMaxVy;
++        }
++      }
++    }
++  }
++
++  // 8. Dash Recharge Crystals
++  for (const cr of crystals) {
++    if (cr.active && rectsOverlap(player, cr)) {
++      cr.active = false;
++      cr.respawnFramesLeft = PHYSICS_CONFIG.crystalRespawnFrames;
++      player.dashCharges = PHYSICS_CONFIG.maxDashCharges;
++      events.push({ type: 'CRYSTAL', frame: stageFrame, x: cr.x, y: cr.y });
++    }
++  }
++
++  // 9. Mid-stage Checkpoints
++  for (const cp of stage.checkpoints) {
++    if (activeCheckpointId !== cp.id && rectsOverlap(player, cp)) {
++      activeCheckpointId = cp.id;
++      respawnX = cp.spawnX;
++      respawnY = cp.spawnY;
++      events.push({ type: 'CHECKPOINT', frame: stageFrame, x: cp.x, y: cp.y });
++    }
++  }
++
++  // 10. Spike Hazards & Abyss Void Death -> Checkpoint Respawn
++  if (checkSpikeDeath(player, stage.spikes) || player.y > stage.voidY) {
++    events.push({ type: 'DEATH', frame: stageFrame, x: player.x, y: player.y });
++    player = createPlayerState(respawnX, respawnY);
++    for (const cb of crumblingBlocks) {
++      cb.phase = 'INTACT';
++      cb.timerFrames = 0;
++    }
++    for (const cr of crystals) {
++      cr.active = true;
++      cr.respawnFramesLeft = 0;
++    }
++    return {
++      stage,
++      stageFrame,
++      player,
++      respawnX,
++      respawnY,
++      activeCheckpointId,
++      movingPlatforms,
++      crumblingBlocks,
++      crystals,
++      reachedGoal: false,
++      diedThisTick: true,
++      events,
++    };
++  }
++
++  // 11. Stage Goal Portal
++  const reachedGoal = rectsOverlap(player, stage.goal);
++  if (reachedGoal) {
++    events.push({ type: 'STAGE_CLEAR', frame: stageFrame, x: stage.goal.x, y: stage.goal.y });
++  }
++
++  return {
++    stage,
++    stageFrame,
++    player,
++    respawnX,
++    respawnY,
++    activeCheckpointId,
++    movingPlatforms,
++    crumblingBlocks,
++    crystals,
++    reachedGoal,
++    diedThisTick: false,
++    events,
++  };
+ }
+diff --git a/starter/src/render/proceduralTextures.ts b/solution/src/render/proceduralTextures.ts
+index 9ae4a4b..b774a4d 100644
+--- a/starter/src/render/proceduralTextures.ts
++++ b/solution/src/render/proceduralTextures.ts
+@@ -15,7 +15,7 @@ export function registerProceduralTextures(scene: Phaser.Scene): void {
+   g.fillRect(10, 7, 6, 4);
+   g.generateTexture('tex_player', 20, 28);
+ 
+-  // 2. Player sprite when air-dash charge is spent (indigo/slate, 20x28)
++  // 2. Player sprite when air-dash charge is spent (slate/violet, 20x28)
+   g.clear();
+   g.fillStyle(0x334155, 1);
+   g.fillRoundedRect(1, 2, 18, 26, 5);
+@@ -31,7 +31,7 @@ export function registerProceduralTextures(scene: Phaser.Scene): void {
+   g.fillRect(0, 0, 32, 32);
+   g.lineStyle(2, 0x1e293b, 1);
+   g.strokeRect(1, 1, 30, 30);
+-  g.fillStyle(0x38bdf8, 0.75);
++  g.fillStyle(0x38bdf8, 0.78);
+   g.fillRect(0, 0, 32, 3);
+   g.generateTexture('tex_tile', 32, 32);
+ 
+@@ -63,21 +63,21 @@ export function registerProceduralTextures(scene: Phaser.Scene): void {
+   g.fillTriangle(5, 14, 8, 4, 11, 14);
+   g.generateTexture('tex_spike', 16, 14);
+ 
+-  // 7. Dash Recharge Crystal (24x24)
++  // 7. Dash Recharge Crystal (28x28)
+   g.clear();
+   g.fillStyle(0x22d3ee, 1);
+   g.fillPoints(
+     [
+-      new Phaser.Geom.Point(12, 1),
+-      new Phaser.Geom.Point(22, 12),
+-      new Phaser.Geom.Point(12, 23),
+-      new Phaser.Geom.Point(2, 12),
++      new Phaser.Geom.Point(14, 1),
++      new Phaser.Geom.Point(26, 14),
++      new Phaser.Geom.Point(14, 27),
++      new Phaser.Geom.Point(2, 14),
+     ],
+     true
+   );
+-  g.fillStyle(0xfef9c3, 0.9);
+-  g.fillCircle(12, 12, 4);
+-  g.generateTexture('tex_crystal', 24, 24);
++  g.fillStyle(0xfef9c3, 0.95);
++  g.fillCircle(14, 14, 5);
++  g.generateTexture('tex_crystal', 28, 28);
+ 
+   // 8. Checkpoint beacon off/on (24x40)
+   g.clear();
+@@ -104,11 +104,21 @@ export function registerProceduralTextures(scene: Phaser.Scene): void {
+   g.fillCircle(18, 24, 6);
+   g.generateTexture('tex_portal', 36, 48);
+ 
+-  // 10. Spark particle (6x6)
++  // 10. Particles (6x6)
+   g.clear();
+-  g.fillStyle(0x7dd3fc, 1);
+-  g.fillRect(0, 0, 6, 6);
+-  g.generateTexture('tex_particle', 6, 6);
++  g.fillStyle(0x38bdf8, 1);
++  g.fillRect(0, 0, 5, 5);
++  g.generateTexture('tex_particle', 5, 5);
++
++  g.clear();
++  g.fillStyle(0xfacc15, 1);
++  g.fillRect(0, 0, 5, 5);
++  g.generateTexture('tex_particle_gold', 5, 5);
++
++  g.clear();
++  g.fillStyle(0xf43f5e, 1);
++  g.fillRect(0, 0, 5, 5);
++  g.generateTexture('tex_particle_crimson', 5, 5);
+ 
+   g.destroy();
+ }
+diff --git a/starter/src/scenes/GameScene.ts b/solution/src/scenes/GameScene.ts
+index 7a100cf..089324a 100644
+--- a/starter/src/scenes/GameScene.ts
++++ b/solution/src/scenes/GameScene.ts
+@@ -2,6 +2,7 @@ import Phaser from 'phaser';
+ import { SynthAudio } from '../audio/synthAudio';
+ import {
+   createCampaignState,
++  loadStageState,
+   resetCampaign,
+   restartStage,
+   startCampaign,
+@@ -9,12 +10,32 @@ import {
+   togglePause,
+ } from '../core/levelRunner';
+ import { PHYSICS_CONFIG } from '../core/platformPhysics';
+-import type { CampaignState, PlatformerInput } from '../core/types';
++import type { CampaignState, PlatformerEvent, PlatformerInput } from '../core/types';
++
++export interface StardustVaultDebugApi {
++  getState: () => CampaignState;
++  start: () => CampaignState;
++  togglePause: () => CampaignState;
++  restartStage: () => CampaignState;
++  resetCampaign: () => CampaignState;
++  loadStage: (stageIndex: number) => CampaignState;
++  step: (input?: PlatformerInput) => CampaignState;
++}
++
++declare global {
++  interface Window {
++    __STARDUST_VAULT__?: StardustVaultDebugApi;
++  }
++}
+ 
+ export class GameScene extends Phaser.Scene {
+   public campaignState: CampaignState = createCampaignState(false);
++  public latestCallout = '';
++  public calloutFramesLeft = 0;
++
+   private readonly audio = new SynthAudio();
+   private worldLayer!: Phaser.GameObjects.Group;
++  private fxLayer!: Phaser.GameObjects.Group;
+   private playerSprite!: Phaser.GameObjects.Image;
+   private goalSprite!: Phaser.GameObjects.Image;
+   private movingSprites = new Map<string, Phaser.GameObjects.TileSprite>();
+@@ -38,26 +59,75 @@ export class GameScene extends Phaser.Scene {
+ 
+   public create(): void {
+     this.cameras.main.setBackgroundColor('#070b18');
+-    this.drawStarfield();
++    this.drawBackdrop();
+ 
+     this.worldLayer = this.add.group();
++    this.fxLayer = this.add.group();
+     this.goalSprite = this.add.image(0, 0, 'tex_portal').setOrigin(0, 0).setDepth(5);
+     this.playerSprite = this.add.image(0, 0, 'tex_player').setOrigin(0, 0).setDepth(10);
+ 
+     this.bindKeyboard();
++    this.registerDebugBridge();
+     this.rebuildStageVisuals();
+     this.syncVisuals();
+   }
+ 
+-  private drawStarfield(): void {
++  private registerDebugBridge(): void {
++    window.__STARDUST_VAULT__ = {
++      getState: () => this.campaignState,
++      start: () => {
++        this.triggerUiStart();
++        return this.campaignState;
++      },
++      togglePause: () => {
++        this.campaignState = togglePause(this.campaignState);
++        return this.campaignState;
++      },
++      restartStage: () => {
++        this.campaignState = restartStage(this.campaignState);
++        this.rebuildStageVisuals();
++        this.syncVisuals();
++        return this.campaignState;
++      },
++      resetCampaign: () => {
++        this.campaignState = resetCampaign(true);
++        this.rebuildStageVisuals();
++        this.syncVisuals();
++        return this.campaignState;
++      },
++      loadStage: (stageIndex: number) => {
++        this.campaignState = loadStageState(this.campaignState, stageIndex);
++        this.rebuildStageVisuals();
++        this.syncVisuals();
++        return this.campaignState;
++      },
++      step: (input: PlatformerInput = {}) => {
++        this.campaignState = stepCampaign(this.campaignState, input);
++        this.handleEvents(this.campaignState.events);
++        if (this.renderedStageId !== this.campaignState.runtime.stage.id) {
++          this.rebuildStageVisuals();
++        }
++        this.syncVisuals();
++        return this.campaignState;
++      },
++    };
++  }
++
++  private drawBackdrop(): void {
+     const bg = this.add.graphics().setDepth(0);
++    // Subtle distant vault arches
++    bg.fillStyle(0x0b1329, 0.7);
++    for (let i = 0; i < 6; i++) {
++      bg.fillRoundedRect(50 + i * 155, 80 + (i % 2) * 35, 92, 460, 12);
++    }
++
+     let seed = 4242;
+-    for (let i = 0; i < 65; i++) {
++    for (let i = 0; i < 72; i++) {
+       seed = (seed * 1664525 + 1013904223) >>> 0;
+       const sx = (seed % 940) + 10;
+       seed = (seed * 1664525 + 1013904223) >>> 0;
+       const sy = (seed % 510) + 10;
+-      bg.fillStyle(i % 3 === 0 ? 0x38bdf8 : 0xe2e8f0, i % 4 === 0 ? 0.75 : 0.35);
++      bg.fillStyle(i % 3 === 0 ? 0x38bdf8 : 0xe2e8f0, i % 4 === 0 ? 0.8 : 0.35);
+       bg.fillRect(sx, sy, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
+     }
+   }
+@@ -144,6 +214,84 @@ export class GameScene extends Phaser.Scene {
+     return input;
+   }
+ 
++  private handleEvents(events: PlatformerEvent[]): void {
++    this.audio.playEvents(events);
++    for (const ev of events) {
++      if (ev.type === 'DASH') {
++        this.cameras.main.shake(90, 0.0045);
++        this.spawnBurst(ev.x + 10, ev.y + 14, 'tex_particle', 10);
++      } else if (ev.type === 'COYOTE_JUMP') {
++        this.setCallout('COYOTE TIME JUMP!', 42);
++        this.spawnBurst(ev.x + 10, ev.y + 26, 'tex_particle', 6);
++      } else if (ev.type === 'BUFFERED_JUMP') {
++        this.setCallout('BUFFERED JUMP!', 42);
++        this.spawnBurst(ev.x + 10, ev.y + 26, 'tex_particle', 6);
++      } else if (ev.type === 'WALL_JUMP') {
++        this.setCallout('WALL JUMP!', 36);
++        this.spawnBurst(ev.x + 10, ev.y + 14, 'tex_particle', 8);
++      } else if (ev.type === 'CRYSTAL') {
++        this.setCallout('CRYSTAL +1 AIR-DASH!', 48);
++        this.spawnBurst(ev.x + 14, ev.y + 14, 'tex_particle_gold', 12);
++      } else if (ev.type === 'CHECKPOINT') {
++        this.setCallout('CHECKPOINT SAVED!', 54);
++        this.spawnBurst(ev.x + 12, ev.y + 12, 'tex_particle_gold', 10);
++      } else if (ev.type === 'CRUMBLE_BREAK') {
++        this.cameras.main.shake(70, 0.0025);
++        this.spawnBurst(ev.x + 24, ev.y + 9, 'tex_particle_gold', 8);
++      } else if (ev.type === 'DEATH') {
++        this.cameras.main.shake(150, 0.009);
++        this.setCallout('RESPAWNED AT CHECKPOINT', 45);
++        this.spawnBurst(ev.x + 10, ev.y + 14, 'tex_particle_crimson', 16);
++      } else if (ev.type === 'STAGE_CLEAR') {
++        this.setCallout('STAGE CLEAR!', 54);
++        this.spawnBurst(ev.x + 18, ev.y + 24, 'tex_particle_gold', 16);
++      } else if (ev.type === 'JUMP') {
++        this.spawnBurst(ev.x + 10, ev.y + 26, 'tex_particle', 5);
++      }
++    }
++  }
++
++  private setCallout(msg: string, frames: number): void {
++    this.latestCallout = msg;
++    this.calloutFramesLeft = frames;
++  }
++
++  private spawnBurst(x: number, y: number, texKey: string, count: number): void {
++    for (let i = 0; i < count; i++) {
++      const angle = (Math.PI * 2 * i) / count;
++      const dist = 18 + (i % 3) * 10;
++      const dot = this.add.image(x, y, texKey).setDepth(12);
++      this.fxLayer.add(dot);
++      this.tweens.add({
++        targets: dot,
++        x: x + Math.cos(angle) * dist,
++        y: y + Math.sin(angle) * dist,
++        alpha: 0,
++        scale: 0.2,
++        duration: 240,
++        onComplete: () => dot.destroy(),
++      });
++    }
++  }
++
++  private spawnDashAfterimage(): void {
++    const p = this.campaignState.runtime.player;
++    const ghost = this.add
++      .image(p.x, p.y, 'tex_player')
++      .setOrigin(0, 0)
++      .setAlpha(0.45)
++      .setTint(0x38bdf8)
++      .setFlipX(p.facing === -1)
++      .setDepth(9);
++    this.fxLayer.add(ghost);
++    this.tweens.add({
++      targets: ghost,
++      alpha: 0,
++      duration: 150,
++      onComplete: () => ghost.destroy(),
++    });
++  }
++
+   public override update(_time: number, deltaMs: number): void {
+     const dtSec = Math.min(0.1, deltaMs / 1000);
+     this.accumulatorSec += dtSec;
+@@ -154,13 +302,27 @@ export class GameScene extends Phaser.Scene {
+         this.triggerUiStart();
+       } else if (input.fullResetPressed) {
+         this.campaignState = resetCampaign(true);
++        this.setCallout('FULL CAMPAIGN RESET', 45);
+       } else if (input.restartPressed && this.campaignState.phase === 'PLAYING') {
+         this.campaignState = restartStage(this.campaignState);
++        this.setCallout('STAGE RESTARTED', 36);
+       } else if (input.pausePressed && this.campaignState.phase === 'PLAYING') {
+         this.campaignState = togglePause(this.campaignState);
+       } else {
+         this.campaignState = stepCampaign(this.campaignState, input);
+-        this.audio.playEvents(this.campaignState.events);
++        this.handleEvents(this.campaignState.events);
++        if (
++          this.campaignState.phase === 'PLAYING' &&
++          !this.campaignState.paused &&
++          this.campaignState.runtime.player.dashLeft > 0 &&
++          this.campaignState.runtime.stageFrame % 2 === 0
++        ) {
++          this.spawnDashAfterimage();
++        }
++      }
++
++      if (this.calloutFramesLeft > 0 && !this.campaignState.paused) {
++        this.calloutFramesLeft -= 1;
+       }
+       this.accumulatorSec -= PHYSICS_CONFIG.dt;
+     }
+@@ -232,11 +394,14 @@ export class GameScene extends Phaser.Scene {
+       const sp = this.crumbleSprites.get(cb.id);
+       if (!sp) continue;
+       sp.setVisible(cb.phase !== 'BROKEN');
+-      const jitter = cb.phase === 'SHAKING' ? ((rt.stageFrame % 2 === 0 ? 1.5 : -1.5)) : 0;
++      const jitter = cb.phase === 'SHAKING' ? (rt.stageFrame % 2 === 0 ? 1.8 : -1.8) : 0;
+       sp.setPosition(cb.x + jitter, cb.y);
+     }
+     for (const cr of rt.crystals) {
+-      this.crystalSprites.get(cr.id)?.setVisible(cr.active);
++      const cImg = this.crystalSprites.get(cr.id);
++      if (!cImg) continue;
++      cImg.setVisible(cr.active);
++      cImg.setRotation(Math.sin(rt.stageFrame * 0.08) * 0.15);
+     }
+     for (const cp of rt.stage.checkpoints) {
+       this.checkpointSprites
+diff --git a/starter/src/scenes/HudScene.ts b/solution/src/scenes/HudScene.ts
+index 29d06ed..fc9a0ff 100644
+--- a/starter/src/scenes/HudScene.ts
++++ b/solution/src/scenes/HudScene.ts
+@@ -13,6 +13,7 @@ export class HudScene extends Phaser.Scene {
+   private stageText!: Phaser.GameObjects.Text;
+   private timerText!: Phaser.GameObjects.Text;
+   private statsText!: Phaser.GameObjects.Text;
++  private calloutText!: Phaser.GameObjects.Text;
+   private modalContainer!: Phaser.GameObjects.Container;
+   private modalTitle!: Phaser.GameObjects.Text;
+   private modalBody!: Phaser.GameObjects.Text;
+@@ -24,9 +25,9 @@ export class HudScene extends Phaser.Scene {
+ 
+   public create(): void {
+     const bar = this.add.graphics();
+-    bar.fillStyle(0x090f1f, 0.84);
++    bar.fillStyle(0x090f1f, 0.86);
+     bar.fillRoundedRect(16, 10, 928, 38, 8);
+-    bar.lineStyle(1, 0x38bdf8, 0.35);
++    bar.lineStyle(1, 0x38bdf8, 0.38);
+     bar.strokeRoundedRect(16, 10, 928, 38, 8);
+ 
+     this.stageText = this.add.text(28, 20, 'STAGE 1/6 — Vault Entrance', {
+@@ -54,31 +55,43 @@ export class HudScene extends Phaser.Scene {
+       })
+       .setOrigin(1, 0);
+ 
++    this.calloutText = this.add
++      .text(480, 66, '', {
++        fontFamily: 'Segoe UI, sans-serif',
++        fontSize: '14px',
++        fontStyle: 'bold',
++        color: '#fef08a',
++        backgroundColor: 'rgba(9,15,31,0.82)',
++        padding: { x: 12, y: 4 },
++      })
++      .setOrigin(0.5, 0)
++      .setVisible(false);
++
+     this.add
+       .text(
+         480,
+         520,
+-        'WASD/Arrows: Move & Aim  •  Space: Jump / Wall-Jump  •  Shift: 8-Way Air-Dash  •  P: Pause  •  R: Restart',
++        'WASD/Arrows: Move & Aim  •  Space: Jump / Wall-Jump  •  Shift: 8-Way Air-Dash  •  P: Pause  •  R: Stage / Shift+R: Full Reset',
+         {
+           fontFamily: 'Segoe UI, sans-serif',
+           fontSize: '11.5px',
+           color: '#94a3b8',
+-          backgroundColor: 'rgba(9,15,31,0.78)',
++          backgroundColor: 'rgba(9,15,31,0.8)',
+           padding: { x: 10, y: 4 },
+         }
+       )
+       .setOrigin(0.5, 0.5);
+ 
+     const panel = this.add.graphics();
+-    panel.fillStyle(0x070d1c, 0.92);
+-    panel.fillRoundedRect(-230, -95, 460, 190, 12);
+-    panel.lineStyle(1.5, 0x38bdf8, 0.6);
+-    panel.strokeRoundedRect(-230, -95, 460, 190, 12);
++    panel.fillStyle(0x070d1c, 0.94);
++    panel.fillRoundedRect(-245, -100, 490, 200, 12);
++    panel.lineStyle(1.5, 0x38bdf8, 0.65);
++    panel.strokeRoundedRect(-245, -100, 490, 200, 12);
+ 
+     this.modalTitle = this.add
+-      .text(0, -62, 'STARDUST VAULT', {
++      .text(0, -64, 'STARDUST VAULT', {
+         fontFamily: 'Segoe UI, sans-serif',
+-        fontSize: '26px',
++        fontSize: '27px',
+         fontStyle: 'bold',
+         color: '#38bdf8',
+       })
+@@ -88,22 +101,22 @@ export class HudScene extends Phaser.Scene {
+       .text(
+         0,
+         -12,
+-        'Starter Scaffold Ready\nImplement src/core/platformPhysics.ts & levelRunner.ts to enable 60Hz platforming.',
++        'Expert 60Hz Precision Platformer • 6 Progressive Vault Stages\n100ms Coyote Time • 117ms Jump Buffer • Wall-Jump • 8-Way Air-Dash',
+         {
+           fontFamily: 'Segoe UI, sans-serif',
+           fontSize: '13px',
+           color: '#cbd5e1',
+           align: 'center',
+-          wordWrap: { width: 410 },
++          wordWrap: { width: 440 },
+         }
+       )
+       .setOrigin(0.5);
+ 
+     const btnBg = this.add
+-      .rectangle(0, 52, 200, 38, 0x38bdf8, 1)
++      .rectangle(0, 56, 210, 38, 0x38bdf8, 1)
+       .setInteractive({ useHandCursor: true });
+     this.modalButtonLabel = this.add
+-      .text(0, 52, 'ENTER VAULT [ENTER]', {
++      .text(0, 56, 'ENTER VAULT [ENTER]', {
+         fontFamily: 'Segoe UI, sans-serif',
+         fontSize: '13px',
+         fontStyle: 'bold',
+@@ -135,9 +148,18 @@ export class HudScene extends Phaser.Scene {
+     this.timerText.setText(`TIME ${formatSpeedrunTime(st.speedrunFrames)}`);
+     this.statsText.setText(`DEATHS ${st.deaths}  |  ${dashReady ? 'DASH READY' : 'DASH SPENT'}`);
+ 
++    if (gameScene.calloutFramesLeft > 0 && st.phase === 'PLAYING' && !st.paused) {
++      this.calloutText.setText(gameScene.latestCallout).setVisible(true);
++    } else {
++      this.calloutText.setVisible(false);
++    }
++
+     if (st.phase === 'TITLE') {
+       this.modalContainer.setVisible(true);
+       this.modalTitle.setText('STARDUST VAULT');
++      this.modalBody.setText(
++        'Expert 60Hz Precision Platformer • 6 Progressive Vault Stages\n100ms Coyote Time • 117ms Jump Buffer • Wall-Jump • 8-Way Air-Dash'
++      );
+       this.modalButtonLabel.setText('ENTER VAULT [ENTER]');
+     } else if (st.phase === 'ALL_CLEAR') {
+       this.modalContainer.setVisible(true);

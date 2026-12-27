@@ -1,0 +1,25 @@
+{
+  "name": "stardust-vault-starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stardust Vault — Phaser 3 Expert Precision Platformer Benchmark (Starter Scaffold)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "3.87.0"
+  },
+  "devDependencies": {
+    "typescript": "5.8.2",
+    "vite": "6.2.0"
+  }
+}

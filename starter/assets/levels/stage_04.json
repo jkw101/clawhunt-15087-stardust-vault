@@ -1,0 +1,44 @@
+{
+  "id": "stage_04",
+  "index": 4,
+  "name": "Kinetic Bridge",
+  "subtitle": "Moving Platform Carry & Checkpoint Beacon",
+  "width": 960,
+  "height": 540,
+  "voidY": 560,
+  "spawn": { "x": 60, "y": 352 },
+  "goal": { "x": 830, "y": 312, "width": 36, "height": 48 },
+  "platforms": [
+    { "x": 0, "y": 0, "width": 20, "height": 540 },
+    { "x": 20, "y": 380, "width": 140, "height": 160 },
+    { "x": 500, "y": 380, "width": 130, "height": 160 },
+    { "x": 730, "y": 360, "width": 210, "height": 180 },
+    { "x": 940, "y": 0, "width": 20, "height": 540 }
+  ],
+  "movingPlatforms": [
+    {
+      "id": "mp_bridge",
+      "width": 96,
+      "height": 18,
+      "startX": 172,
+      "startY": 380,
+      "endX": 396,
+      "endY": 380,
+      "periodFrames": 180
+    }
+  ],
+  "crumblingBlocks": [],
+  "spikes": [],
+  "crystals": [],
+  "checkpoints": [
+    {
+      "id": "cp_mid",
+      "x": 544,
+      "y": 340,
+      "width": 24,
+      "height": 40,
+      "spawnX": 546,
+      "spawnY": 352
+    }
+  ]
+}

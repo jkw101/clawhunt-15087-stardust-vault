@@ -1,0 +1,25 @@
+{
+  "name": "stardust-vault-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent 60Hz deterministic Vitest & 6-stage TAS verifier, anti-cheat mutation runner & hygiene auditor for Stardust Vault",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "test:starter": "node ./scripts/run-verifier.mjs --target starter",
+    "test:solution": "node ./scripts/run-verifier.mjs --target solution",
+    "test:mutations": "node ./scripts/run-mutations.mjs",
+    "playtest:log": "node ./scripts/run-playtest-log.mjs",
+    "check:hygiene": "node ./scripts/check-hygiene.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "5.8.2",
+    "vite": "6.2.0",
+    "vitest": "3.0.9"
+  }
+}

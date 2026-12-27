@@ -1,0 +1,51 @@
+{
+  "id": "stage_06",
+  "index": 6,
+  "name": "Stardust Sanctum",
+  "subtitle": "Crystal Air-Dash Chain & Expert Gauntlet",
+  "width": 960,
+  "height": 540,
+  "voidY": 560,
+  "spawn": { "x": 56, "y": 392 },
+  "goal": { "x": 874, "y": 242, "width": 36, "height": 48 },
+  "platforms": [
+    { "x": 0, "y": 0, "width": 20, "height": 540 },
+    { "x": 20, "y": 420, "width": 120, "height": 120 },
+    { "x": 376, "y": 380, "width": 84, "height": 160 },
+    { "x": 604, "y": 496, "width": 206, "height": 44 },
+    { "x": 810, "y": 290, "width": 130, "height": 250 },
+    { "x": 940, "y": 0, "width": 20, "height": 540 }
+  ],
+  "movingPlatforms": [
+    {
+      "id": "mp_sanctum",
+      "width": 84,
+      "height": 18,
+      "startX": 156,
+      "startY": 420,
+      "endX": 276,
+      "endY": 380,
+      "periodFrames": 140
+    }
+  ],
+  "crumblingBlocks": [
+    { "id": "cb_sanctum", "x": 536, "y": 360, "width": 68, "height": 18 }
+  ],
+  "spikes": [
+    { "x": 610, "y": 482, "width": 194, "height": 14 }
+  ],
+  "crystals": [
+    { "id": "cr_sanctum", "x": 684, "y": 244, "width": 34, "height": 34 }
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_sanctum",
+      "x": 406,
+      "y": 340,
+      "width": 24,
+      "height": 40,
+      "spawnX": 408,
+      "spawnY": 352
+    }
+  ]
+}

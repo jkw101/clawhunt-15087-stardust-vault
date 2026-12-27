@@ -1,0 +1,47 @@
+{
+  "total_mutants": 4,
+  "caught_mutants": 4,
+  "passed": true,
+  "mutants": [
+    {
+      "id": "M1",
+      "name": "remove_coyote_frames",
+      "description": "Zero out coyote time frames when leaving ground so 100ms ledge grace jump fails",
+      "caught": true,
+      "caught_by": [
+        "T-06",
+        "T-14",
+        "T-20"
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "infinite_air_dash",
+      "description": "Bypass air-dash single-charge gate allowing unlimited mid-air dashes without ground/crystal",
+      "caught": true,
+      "caught_by": [
+        "T-10"
+      ]
+    },
+    {
+      "id": "M3",
+      "name": "ignore_spike_death",
+      "description": "Disable lethal spike hazard collision detection allowing invulnerable spike traversal",
+      "caught": true,
+      "caught_by": [
+        "T-13"
+      ]
+    },
+    {
+      "id": "M4",
+      "name": "drop_moving_platform_carry",
+      "description": "Omit moving-platform (deltaX, deltaY) velocity carry so standing riders slide off into void",
+      "caught": true,
+      "caught_by": [
+        "T-11",
+        "T-19",
+        "T-20"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "stage_03",
+  "index": 3,
+  "name": "Prism Shaft",
+  "subtitle": "140 px/s Wall-Slide & Alternating Wall-Jumps",
+  "width": 960,
+  "height": 540,
+  "voidY": 560,
+  "spawn": { "x": 80, "y": 432 },
+  "goal": { "x": 640, "y": 112, "width": 36, "height": 48 },
+  "platforms": [
+    { "x": 0, "y": 0, "width": 20, "height": 540 },
+    { "x": 20, "y": 460, "width": 340, "height": 80 },
+    { "x": 200, "y": 0, "width": 28, "height": 376 },
+    { "x": 332, "y": 160, "width": 28, "height": 300 },
+    { "x": 360, "y": 160, "width": 360, "height": 28 },
+    { "x": 940, "y": 0, "width": 20, "height": 540 }
+  ],
+  "movingPlatforms": [],
+  "crumblingBlocks": [],
+  "spikes": [
+    { "x": 490, "y": 146, "width": 28, "height": 14 }
+  ],
+  "crystals": [],
+  "checkpoints": []
+}

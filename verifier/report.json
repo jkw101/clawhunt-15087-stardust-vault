@@ -1,0 +1,123 @@
+{
+  "total": 22,
+  "passed": 22,
+  "failed": 0,
+  "smoke_total": 2,
+  "smoke_passed": 2,
+  "physics_total": 20,
+  "physics_passed": 20,
+  "stages_cleared": 6,
+  "nan_detected": false,
+  "tests": [
+    {
+      "id": "T-01",
+      "category": "smoke",
+      "status": "passed"
+    },
+    {
+      "id": "T-02",
+      "category": "smoke",
+      "status": "passed"
+    },
+    {
+      "id": "T-03",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-04",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-05",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-06",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-07",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-08",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-09",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-10",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-11",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-12",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-13",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-14",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-15",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-16",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-17",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-18",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-19",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-20",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-21",
+      "category": "physics",
+      "status": "passed"
+    },
+    {
+      "id": "T-22",
+      "category": "physics",
+      "status": "passed"
+    }
+  ]
+}

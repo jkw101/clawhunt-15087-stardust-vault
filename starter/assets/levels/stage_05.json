@@ -1,0 +1,26 @@
+{
+  "id": "stage_05",
+  "index": 5,
+  "name": "Fracture Core",
+  "subtitle": "0.4s Crumbling Blocks & 8-Way Air-Dash",
+  "width": 960,
+  "height": 540,
+  "voidY": 560,
+  "spawn": { "x": 60, "y": 352 },
+  "goal": { "x": 864, "y": 282, "width": 36, "height": 48 },
+  "platforms": [
+    { "x": 0, "y": 0, "width": 20, "height": 540 },
+    { "x": 20, "y": 380, "width": 140, "height": 160 },
+    { "x": 790, "y": 330, "width": 150, "height": 210 },
+    { "x": 940, "y": 0, "width": 20, "height": 540 }
+  ],
+  "movingPlatforms": [],
+  "crumblingBlocks": [
+    { "id": "cb_1", "x": 250, "y": 380, "width": 72, "height": 18 },
+    { "id": "cb_2", "x": 390, "y": 365, "width": 72, "height": 18 },
+    { "id": "cb_3", "x": 530, "y": 350, "width": 72, "height": 18 }
+  ],
+  "spikes": [],
+  "crystals": [],
+  "checkpoints": []
+}

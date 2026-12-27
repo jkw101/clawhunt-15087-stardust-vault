@@ -1,0 +1,23 @@
+{
+  "id": "stage_01",
+  "index": 1,
+  "name": "Vault Entrance",
+  "subtitle": "Variable Jump & Coyote Ledge Timing",
+  "width": 960,
+  "height": 540,
+  "voidY": 560,
+  "spawn": { "x": 60, "y": 392 },
+  "goal": { "x": 820, "y": 332, "width": 36, "height": 48 },
+  "platforms": [
+    { "x": 0, "y": 0, "width": 20, "height": 540 },
+    { "x": 20, "y": 420, "width": 200, "height": 120 },
+    { "x": 310, "y": 390, "width": 180, "height": 150 },
+    { "x": 650, "y": 380, "width": 290, "height": 160 },
+    { "x": 940, "y": 0, "width": 20, "height": 540 }
+  ],
+  "movingPlatforms": [],
+  "crumblingBlocks": [],
+  "spikes": [],
+  "crystals": [],
+  "checkpoints": []
+}

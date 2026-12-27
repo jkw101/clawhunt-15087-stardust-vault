@@ -1,0 +1,280 @@
+{
+  "suite": "stardust-vault-playtest-trajectory",
+  "timestamp": "2026-12-27T12:50:23.794Z",
+  "node_version": "v24.21.0",
+  "all_flows_verified": true,
+  "blocking_defects": 0,
+  "headless_core_score": 85,
+  "headless_core_max": 85,
+  "browser_r01_max": 15,
+  "browser_r01_status": "requires_independent_browser_check",
+  "rubric_pass_threshold": 85,
+  "headless_threshold_met": true,
+  "rubric_breakdown": [
+    {
+      "id": "R-01",
+      "dimension": "Phaser 3 Procedural Rendering, VFX & Zero Browser/WebGL/404 Errors",
+      "max": 15,
+      "score": null,
+      "verification_mode": "external_headless_browser_required",
+      "verified": null,
+      "note": "Node SSR cannot execute WebGL or inspect browser console/network logs; verify independently via headless Chromium against solution preview."
+    },
+    {
+      "id": "R-02",
+      "dimension": "60Hz Swept AABB Collision & Variable Jump-Cut (0.45x)",
+      "max": 10,
+      "score": 10,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-03",
+      "dimension": "Coyote Time (6f / 100ms) & Jump Input Buffer (7f / ~117ms)",
+      "max": 15,
+      "score": 15,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-04",
+      "dimension": "Wall-Slide (140 px/s) & Wall-Jump Shaft Ascent",
+      "max": 15,
+      "score": 15,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-05",
+      "dimension": "8-Way Air-Dash (10f, 1 Charge) & Crystal Recharge",
+      "max": 15,
+      "score": 15,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-06",
+      "dimension": "Moving Platform Carry & Crumbling Block (0.4s / 2.0s)",
+      "max": 10,
+      "score": 10,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-07",
+      "dimension": "Spike Hazards, Checkpoints & 6-Stage Campaign Clear",
+      "max": 10,
+      "score": 10,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    },
+    {
+      "id": "R-08",
+      "dimension": "Pause Freeze, Speedrun Timer & Zero-Leak Restart",
+      "max": 10,
+      "score": 10,
+      "verification_mode": "headless_60hz_replay",
+      "verified": true
+    }
+  ],
+  "flows": [
+    {
+      "flow_id": "Flow-1",
+      "title": "Swept AABB, Variable Jump-Cut (0.45x), Coyote Time (6f) & Jump Buffer (7f)",
+      "inputs": [
+        "Short 4f Space tap vs full hold",
+        "Stage 1 TAS coyote jump clear",
+        "Stage 2 TAS buffered pad jumps clear"
+      ],
+      "snapshots": {
+        "full_jump_apex_y": 300.67,
+        "short_hop_apex_y": 347.93,
+        "after_stage2_clear": {
+          "phase": "PLAYING",
+          "paused": false,
+          "stageId": "stage_03",
+          "stageIndex": 2,
+          "stagesCleared": 2,
+          "speedrunFrames": 382,
+          "deaths": 0,
+          "activeCheckpointId": null,
+          "player": {
+            "x": 80,
+            "y": 432,
+            "vx": 0,
+            "vy": 0,
+            "grounded": false,
+            "coyoteLeft": 0,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        }
+      },
+      "verified": true
+    },
+    {
+      "flow_id": "Flow-2",
+      "title": "Wall-Slide (<= 140 px/s) & Alternating Wall-Jump Ascent (Stage 3)",
+      "inputs": [
+        "Hold KeyD against shaft wall -> vy clamped <= 140",
+        "Alternating wall-jumps clear Stage 3"
+      ],
+      "snapshots": {
+        "max_wall_slide_vy": 140,
+        "after_stage3_clear": {
+          "phase": "PLAYING",
+          "paused": false,
+          "stageId": "stage_04",
+          "stageIndex": 3,
+          "stagesCleared": 1,
+          "speedrunFrames": 219,
+          "deaths": 0,
+          "activeCheckpointId": null,
+          "player": {
+            "x": 60,
+            "y": 352,
+            "vx": 0,
+            "vy": 0,
+            "grounded": false,
+            "coyoteLeft": 0,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        }
+      },
+      "verified": true
+    },
+    {
+      "flow_id": "Flow-3",
+      "title": "Moving Platform Carry, Checkpoint Activation & Crumbling Block Decay",
+      "inputs": [
+        "Idle ride across Stage 4 moving platform",
+        "Activate mid-stage checkpoint",
+        "Trigger Stage 5 24f crumbling decay"
+      ],
+      "snapshots": {
+        "moving_platform_carry": {
+          "phase": "PLAYING",
+          "paused": false,
+          "stageId": "stage_04",
+          "stageIndex": 3,
+          "stagesCleared": 0,
+          "speedrunFrames": 212,
+          "deaths": 0,
+          "activeCheckpointId": null,
+          "player": {
+            "x": 303.13,
+            "y": 352,
+            "vx": 0,
+            "vy": 0,
+            "grounded": true,
+            "coyoteLeft": 6,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        },
+        "crumble_phases": {
+          "on_step": "SHAKING",
+          "after_25f": "BROKEN"
+        }
+      },
+      "verified": true
+    },
+    {
+      "flow_id": "Flow-4",
+      "title": "8-Direction Air-Dash & Stage 6 Mid-Air Crystal Recharge Chain",
+      "inputs": [
+        "Air-Dash #1 into cr_sanctum -> dashCharges refilled to 1 mid-air",
+        "Air-Dash #2 across spike abyss -> clear Stage 6"
+      ],
+      "snapshots": {
+        "crystal_collected": true,
+        "after_stage6_clear": {
+          "phase": "ALL_CLEAR",
+          "paused": false,
+          "stageId": "stage_06",
+          "stageIndex": 5,
+          "stagesCleared": 1,
+          "speedrunFrames": 174,
+          "deaths": 0,
+          "activeCheckpointId": "cp_sanctum",
+          "player": {
+            "x": 854.69,
+            "y": 262,
+            "vx": 240,
+            "vy": 0,
+            "grounded": true,
+            "coyoteLeft": 6,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        }
+      },
+      "verified": true
+    },
+    {
+      "flow_id": "Flow-5",
+      "title": "Pause Freeze, Full 6-Stage Campaign Clear & Zero-Leak Reset",
+      "inputs": [
+        "KeyP pause x20f -> frozen -> KeyP resume",
+        "Full 6-stage TAS campaign clear -> ALL_CLEAR",
+        "Shift+R resetCampaign -> 0 timer, 0 deaths, Stage 1"
+      ],
+      "snapshots": {
+        "all_clear": {
+          "phase": "ALL_CLEAR",
+          "paused": false,
+          "stageId": "stage_06",
+          "stageIndex": 5,
+          "stagesCleared": 6,
+          "speedrunFrames": 1324,
+          "deaths": 0,
+          "activeCheckpointId": "cp_sanctum",
+          "player": {
+            "x": 854.69,
+            "y": 262,
+            "vx": 240,
+            "vy": 0,
+            "grounded": true,
+            "coyoteLeft": 6,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        },
+        "clean_reset": {
+          "phase": "TITLE",
+          "paused": false,
+          "stageId": "stage_01",
+          "stageIndex": 0,
+          "stagesCleared": 0,
+          "speedrunFrames": 0,
+          "deaths": 0,
+          "activeCheckpointId": null,
+          "player": {
+            "x": 60,
+            "y": 392,
+            "vx": 0,
+            "vy": 0,
+            "grounded": false,
+            "coyoteLeft": 0,
+            "jumpBufferLeft": 0,
+            "wallSliding": false,
+            "dashCharges": 1,
+            "dashLeft": 0
+          }
+        }
+      },
+      "verified": true
+    }
+  ]
+}
